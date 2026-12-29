@@ -184,6 +184,41 @@
     }
     .outfit-note { grid-column: 1 / -1; margin: -3px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.6; }
 
+    .accuracy-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+      margin-top: 18px;
+      padding: 20px 24px;
+      border: 1px solid #d8eaf7;
+      border-radius: 19px;
+      background: rgba(255,255,255,.92);
+      box-shadow: 0 7px 22px rgba(32, 90, 130, .055);
+    }
+    .accuracy-title { margin: 0; font-size: 1rem; font-weight: 800; }
+    .accuracy-note { margin: 5px 0 0; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+    .accuracy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .accuracy-button {
+      min-height: 44px;
+      padding: 10px 18px;
+      border: 1px solid #bcd9ee;
+      border-radius: 999px;
+      color: var(--blue-dark);
+      background: #fff;
+      font-weight: 750;
+      cursor: pointer;
+      transition: background .2s, color .2s, border-color .2s;
+    }
+    .accuracy-button:hover { background: var(--blue-soft); }
+    .accuracy-button[aria-pressed="true"] {
+      border-color: var(--blue);
+      color: #fff;
+      background: var(--blue);
+    }
+    .accuracy-status { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.6; }
+
     .metrics {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -361,6 +396,9 @@
       .current-card { grid-template-columns: 1fr; gap: 20px; padding: 23px; }
       .outfit-card { grid-template-columns: 48px 1fr; gap: 12px; padding: 17px; }
       .outfit-icon { width: 48px; height: 48px; font-size: 1.7rem; }
+      .accuracy-card { padding: 17px; }
+      .accuracy-actions { width: 100%; }
+      .accuracy-button { flex: 1; padding-inline: 10px; }
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .metric { min-height: 95px; padding: 14px; }
       .metric-value { font-size: 1.35rem; }
@@ -489,6 +527,19 @@
       <p id="outfitNote" class="outfit-note">建議會參考目前體感溫度、降雨機率及風速；實際穿著仍可依個人感受調整。</p>
     </section>
 
+    <section class="accuracy-card" aria-labelledby="accuracyTitle">
+      <div>
+        <p id="accuracyTitle" class="accuracy-title">今天的天氣準嗎？</p>
+        <p class="accuracy-note">請依目前選擇地區的實際天氣回應。</p>
+      </div>
+      <div class="accuracy-actions" role="group" aria-label="回應今天的天氣是否準確">
+        <button class="accuracy-button" type="button" data-accuracy-feedback="accurate" aria-pressed="false">準確</button>
+        <button class="accuracy-button" type="button" data-accuracy-feedback="close" aria-pressed="false">差不多</button>
+        <button class="accuracy-button" type="button" data-accuracy-feedback="inaccurate" aria-pressed="false">不準</button>
+      </div>
+      <p id="accuracyStatus" class="accuracy-status" role="status" aria-live="polite">待我補充：回饋收集方式尚未串接；目前選擇只會存在你的瀏覽器，不會傳送給網站主人。</p>
+    </section>
+
 
 
     <section class="map-section" aria-labelledby="taiwanMapTitle">
@@ -601,6 +652,8 @@
     const mapDataList = document.getElementById("mapDataList");
     const rainModeButton = document.getElementById("rainModeButton");
     const temperatureModeButton = document.getElementById("temperatureModeButton");
+    const accuracyButtons = document.querySelectorAll("[data-accuracy-feedback]");
+    const accuracyStatus = document.getElementById("accuracyStatus");
 
     let mapMode = "rain";
     let mapWeather = {};
@@ -1092,6 +1145,53 @@
         isLoading = false;
       }
     }
+
+    const accuracyFeedbackLabels = {
+      accurate: "準確",
+      close: "差不多",
+      inaccurate: "不準"
+    };
+
+    function accuracyFeedbackKey() {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date());
+      return `accuracy-feedback:${today}:${citySelect.value}`;
+    }
+
+    function renderAccuracyFeedback() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(accuracyFeedbackKey());
+      } catch (error) {
+        saved = null;
+      }
+      accuracyButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.accuracyFeedback === saved));
+      });
+      const city = cities[citySelect.value] || cities.taichung;
+      accuracyStatus.textContent = saved && accuracyFeedbackLabels[saved]
+        ? `你今天對${city.name}的回應：${accuracyFeedbackLabels[saved]}。待我補充：回饋收集方式尚未串接；目前選擇只會存在你的瀏覽器，不會傳送給網站主人。`
+        : "待我補充：回饋收集方式尚未串接；目前選擇只會存在你的瀏覽器，不會傳送給網站主人。";
+    }
+
+    accuracyButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        try {
+          localStorage.setItem(accuracyFeedbackKey(), button.dataset.accuracyFeedback);
+        } catch (error) {
+          // 瀏覽器不允許儲存時，仍更新畫面上的選擇狀態。
+          accuracyButtons.forEach((item) => {
+            item.setAttribute("aria-pressed", String(item === button));
+          });
+          const city = cities[citySelect.value] || cities.taichung;
+          accuracyStatus.textContent = `你今天對${city.name}的回應：${accuracyFeedbackLabels[button.dataset.accuracyFeedback]}。待我補充：回饋收集方式尚未串接；目前選擇不會傳送給網站主人。`;
+          return;
+        }
+        renderAccuracyFeedback();
+      });
+    });
+
+    citySelect.addEventListener("change", renderAccuracyFeedback);
+    renderAccuracyFeedback();
 
     citySelect.addEventListener("change", loadWeather);
     refreshButton.addEventListener("click", loadWeather);
