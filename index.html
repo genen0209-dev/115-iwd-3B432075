@@ -305,6 +305,8 @@
     .map-marker { cursor: pointer; outline: none; transition: opacity .15s ease; }
     .map-marker circle.marker-bg { stroke: #fff; stroke-width: 2.7; filter: drop-shadow(0 2px 3px rgba(32,78,110,.24)); transition: r .15s ease, stroke-width .15s ease; }
     .map-marker text { fill: #fff; font-size: 9px; font-weight: 850; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .map-marker .marker-hit { fill: transparent; }
+    .map-marker.compact text { font-size: 7.5px; }
     .map-marker.selected circle.marker-bg { stroke: #17324d; stroke-width: 3.5; }
     .map-marker:focus-visible circle.marker-bg { stroke: #111827; stroke-width: 4; }
     .map-side { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -995,12 +997,16 @@
       const selectedId = citySelect.value;
       const cityEntries = Object.entries(cities);
 
+      // 北部三個標記位置接近，縮小可見圓圈避免互相遮擋；透明範圍維持好點的點擊面積。
+      const compactMarkerIds = new Set(["taipei", "newTaipei", "keelung"]);
+
       cityEntries.forEach(([id, city]) => {
         const value = getMapValue(id);
         const color = getMapColor(value);
         const label = formatMapValue(value);
+        const isCompactMarker = compactMarkerIds.has(id);
         const marker = makeSvgElement("g", {
-          class: `map-marker${id === selectedId ? " selected" : ""}`,
+          class: `map-marker${isCompactMarker ? " compact" : ""}${id === selectedId ? " selected" : ""}`,
           transform: `translate(${city.mapX} ${city.mapY})`,
           tabindex: "0",
           role: "button",
@@ -1009,12 +1015,13 @@
         });
         const title = makeSvgElement("title");
         title.textContent = `${city.name}｜${mapMode === "rain" ? "今日降雨機率" : "目前氣溫"}：${label}`;
-        const circle = makeSvgElement("circle", { class: "marker-bg", r: 14, cx: 0, cy: 0, fill: color });
+        const hitArea = makeSvgElement("circle", { class: "marker-hit", r: 18, cx: 0, cy: 0 });
+        const circle = makeSvgElement("circle", { class: "marker-bg", r: isCompactMarker ? 11 : 14, cx: 0, cy: 0, fill: color });
         const text = makeSvgElement("text", { x: 0, y: 0.5 });
         const darkText = value !== null && (mapMode === "rain" ? value <= 40 : (value > 15 && value <= 28));
         text.setAttribute("fill", darkText ? "#17324d" : "#ffffff");
         text.textContent = label;
-        marker.append(title, circle, text);
+        marker.append(title, hitArea, circle, text);
         marker.addEventListener("click", () => selectMapCity(id));
         marker.addEventListener("keydown", (event) => {
           if (event.key === "Enter" || event.key === " ") {
